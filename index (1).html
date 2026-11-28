@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regular Language Closure Operations</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172033;font:15px/1.5 Arial,sans-serif}
+header{background:linear-gradient(120deg,#142b50,#2764a8);color:#fff;padding:25px 5%}header h1{margin:0 0 5px;font-size:27px}header p{margin:0;color:#dceaff}
+main{max-width:1150px;margin:22px auto;padding:0 16px}.card{background:white;border:1px solid #dce4ef;border-radius:12px;padding:18px;margin-bottom:17px;box-shadow:0 3px 12px #152b540d}
+h2{font-size:19px;margin:0 0 13px;color:#183b6b}h3{font-size:16px;margin:12px 0 7px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:13px}
+label{display:block;font-weight:700;font-size:13px;margin-bottom:5px}
+input,textarea,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;font:14px Arial;background:white}
+textarea{min-height:105px;resize:vertical}.hint{color:#64748b;font-size:12px;margin-top:4px}
+button{border:0;border-radius:7px;padding:11px 16px;background:#2364ad;color:white;font-weight:700;cursor:pointer;margin:7px 7px 0 0}
+button.secondary{background:#e7eef8;color:#1d4779}button:hover{filter:brightness(.96)}
+table{border-collapse:collapse;width:100%;margin:8px 0 12px;font-size:13px}th,td{border:1px solid #dbe3ee;padding:8px;text-align:center}th{background:#edf3fa}
+.pill{display:inline-block;background:#e5f0ff;color:#174d87;border-radius:20px;padding:3px 9px;margin:2px;font-size:12px}
+.success{color:#137547;font-weight:700}.error{color:#b42318;font-weight:700}.muted{color:#64748b;font-size:13px}
+pre{white-space:pre-wrap;background:#f5f7fb;padding:12px;border-radius:8px;overflow:auto}
+footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
+@media(max-width:650px){header h1{font-size:22px}}
+</style></head>
+<body>
+<header><h1>Regular Language Closure Operations</h1><p>Interactive Automata Construction · Union · Intersection · Complement · Difference</p></header>
+<main>
+<section class="card">
+<h2>1. Define the input DFAs</h2>
+<p class="muted">Enter two complete DFAs over the same alphabet. Use one transition per line: state,symbol,nextState. For complement, DFA A is used.</p>
+<div class="grid">
+<div>
+<h3>DFA A</h3>
+<label>States</label><input id="aStates" value="A0,A1">
+<label>Alphabet</label><input id="aAlpha" value="0,1">
+<label>Initial state</label><input id="aStart" value="A0">
+<label>Final states</label><input id="aFinal" value="A1">
+<label>Transitions</label><textarea id="aTrans">A0,0,A0
+A0,1,A1
+A1,0,A0
+A1,1,A1</textarea>
+</div>
+<div>
+<h3>DFA B</h3>
+<label>States</label><input id="bStates" value="B0,B1">
+<label>Alphabet</label><input id="bAlpha" value="0,1">
+<label>Initial state</label><input id="bStart" value="B0">
+<label>Final states</label><input id="bFinal" value="B0">
+<label>Transitions</label><textarea id="bTrans">B0,0,B0
+B0,1,B1
+B1,0,B1
+B1,1,B0</textarea>
+</div></div>
+<div class="hint">Sample meaning: DFA A accepts binary strings ending in 1. DFA B accepts strings containing an even number of 1s.</div>
+</section>
+<section class="card">
+<h2>2. Select closure operation</h2>
+<label>Operation</label>
+<select id="op">
+<option value="union">Union (L1 ∪ L2)</option>
+<option value="intersection">Intersection (L1 ∩ L2)</option>
+<option value="complement">Complement (L1')</option>
+<option value="difference">Difference (L1 − L2)</option>
+</select>
+<button onclick="construct()">Construct Automaton</button>
+<button class="secondary" onclick="loadSample()">Reset sample</button>
+<div id="err" class="error"></div>
+</section>
+<section class="card" id="output" style="display:none">
+<h2>3. Constructed automaton</h2><div id="opSummary"></div>
+<div id="resultTable"></div>
+<h3>Construction explanation</h3><div id="explanation"></div>
+</section>
+<section class="card">
+<h2>4. Test strings</h2>
+<p class="muted">Construct an operation first, then enter a string over the common alphabet. Empty string can be tested by leaving the field blank.</p>
+<label>Input string</label><input id="testString" placeholder="e.g. 1010">
+<button onclick="testResult()">Test String</button><div id="testOutput"></div>
+</section>
+<section class="card">
+<h2>5. Theory behind closure operations</h2>
+<ul>
+<li><b>Union:</b> A product state (p,q) is final if p is final in A OR q is final in B.</li>
+<li><b>Intersection:</b> A product state (p,q) is final if p is final in A AND q is final in B.</li>
+<li><b>Difference:</b> A product state (p,q) is final if p is final in A AND q is NOT final in B.</li>
+<li><b>Complement:</b> For a complete DFA, interchange final and non-final states of A.</li>
+</ul>
+<p><b>Closure property:</b> Regular languages remain regular under union, intersection, complement, and difference. The constructions produce a finite automaton for each resulting language.</p>
+</section>
+</main><footer>Automata Theory · Regular Language Closure Operations</footer>
+<script>
+let built=null, lastA=null,lastB=null;
+const split=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
+function parseDFA(prefix){
+ const states=split(document.getElementById(prefix+'States').value),alpha=split(document.getElementById(prefix+'Alpha').value);
+ const start=document.getElementById(prefix+'Start').value.trim(),finals=split(document.getElementById(prefix+'Final').value),trans={};
+ if(!states.length||!alpha.length)throw Error(prefix+': states and alphabet cannot be empty.');
+ if(new Set(states).size!==states.length||new Set(alpha).size!==alpha.length)throw Error(prefix+': duplicate states or symbols found.');
+ if(!states.includes(start))throw Error(prefix+': initial state is not in the state list.');
+ for(const f of finals)if(!states.includes(f))throw Error(prefix+': final state '+f+' is not listed.');
+ for(const line of document.getElementById(prefix+'Trans').value.split(/\n/).map(x=>x.trim()).filter(Boolean)){
+  const p=line.split(',').map(x=>x.trim());if(p.length!==3)throw Error(prefix+': invalid transition "'+line+'". Use state,symbol,nextState.');
+  const [s,a,t]=p;if(!states.includes(s)||!alpha.includes(a)||!states.includes(t))throw Error(prefix+': unknown state or symbol in "'+line+'".');
+  trans[s]??={};if(Object.prototype.hasOwnProperty.call(trans[s],a))throw Error(prefix+': duplicate transition for '+s+' on '+a+'.');
+  trans[s][a]=t;
+ }
+ for(const s of states)for(const a of alpha)if(!trans[s]||!Object.prototype.hasOwnProperty.call(trans[s],a))throw Error(prefix+': missing transition for state '+s+' on '+a+'. Complete DFA required.');
+ return {states,alpha,start,finals,trans};
+}
+function reachable(d){
+ const seen=new Set([d.start]),q=[d.start];
+ while(q.length){const s=q.shift();for(const a of d.alpha){const t=d.trans[s][a];if(!seen.has(t)){seen.add(t);q.push(t)}}}
+ return seen;
+}
+function product(A,B,op){
+ const start=[A.start,B.start], key=p=>JSON.stringify(p), q=[start], seen=new Map([[key(start),start]]), trans={}, finals=[], states=[];
+ const isFinal=p=>op==='union'?(A.finals.includes(p[0])||B.finals.includes(p[1])):op==='intersection'?(A.finals.includes(p[0])&&B.finals.includes(p[1])):(A.finals.includes(p[0])&&!B.finals.includes(p[1]));
+ while(q.length){
+  const p=q.shift(), k=key(p), name='('+p[0]+', '+p[1]+')';states.push(name);trans[name]={};
+  if(isFinal(p))finals.push(name);
+  for(const a of A.alpha){const nxt=[A.trans[p[0]][a],B.trans[p[1]][a]],nk=key(nxt);if(!seen.has(nk)){seen.set(nk,nxt);q.push(nxt)}trans[name][a]='('+nxt[0]+', '+nxt[1]+')'}
+ }
+ return {states,alpha:A.alpha,start:'('+start[0]+', '+start[1]+')',finals,trans,source:'product',pairs:[...seen.values()]};
+}
+function complement(A){
+ const finals=A.states.filter(s=>!A.finals.includes(s));
+ return {states:A.states,alpha:A.alpha,start:A.start,finals,trans:A.trans,source:'complement'};
+}
+function construct(){
+ document.getElementById('err').textContent='';built=null;
+ try{
+  const A=parseDFA('a'),op=document.getElementById('op').value;
+  let R,explain;
+  if(op==='complement'){
+   R=complement(A);explain='Complement construction: retain the same states, alphabet, initial state and transitions. Every final state becomes non-final, and every non-final state becomes final. This is valid because the input DFA is complete.';
+  }else{
+   const B=parseDFA('b');
+   if(A.alpha.length!==B.alpha.length||A.alpha.some(x=>!B.alpha.includes(x)))throw Error('DFA A and DFA B must use exactly the same alphabet.');
+   R=product(A,B,op);
+   explain=op==='union'?'Product construction: start at (startA,startB). A pair is final when at least one component is final.':op==='intersection'?'Product construction: start at (startA,startB). A pair is final only when both components are final.':'Product construction: start at (startA,startB). A pair is final when its A component is final and its B component is non-final.';
+  }
+  built=R;lastA=A;lastB=op==='complement'?null:parseDFA('b');
+  const label={union:'Union (L1 ∪ L2)',intersection:'Intersection (L1 ∩ L2)',complement:'Complement (L1\\u2032)',difference:'Difference (L1 − L2)'}[op];
+  document.getElementById('output').style.display='block';
+  document.getElementById('opSummary').innerHTML='<span class="pill">'+label+'</span><span class="pill">States: '+R.states.length+'</span><span class="pill">Final states: '+R.finals.length+'</span><span class="pill">Alphabet: '+R.alpha.join(', ')+'</span>';
+  document.getElementById('resultTable').innerHTML=table(R);
+  document.getElementById('explanation').innerHTML='<pre>'+explain+'</pre>';
+  document.getElementById('testOutput').textContent='';
+ }catch(e){document.getElementById('err').textContent=e.message;document.getElementById('output').style.display='none'}
+}
+function table(d){
+ let h='<table><tr><th>State</th>'+d.alpha.map(a=>'<th>'+a+'</th>').join('')+'<th>Type</th></tr>';
+ for(const s of d.states)h+='<tr><td>'+(s===d.start?'→ ':'')+s+'</td>'+d.alpha.map(a=>'<td>'+d.trans[s][a]+'</td>').join('')+'<td>'+(d.finals.includes(s)?'Final':'Non-final')+'</td></tr>';
+ return h+'</table>';
+}
+function testResult(){
+ if(!built){document.getElementById('testOutput').innerHTML='<p class="error">Please construct an automaton first.</p>';return}
+ const str=document.getElementById('testString').value.trim();let s=built.start,path=[s];
+ for(const ch of str){if(!built.alpha.includes(ch)){document.getElementById('testOutput').innerHTML='<p class="error">Invalid symbol: '+ch+'</p>';return}s=built.trans[s][ch];path.push(s)}
+ const ok=built.finals.includes(s);
+ document.getElementById('testOutput').innerHTML='<p>Path: '+path.join(' → ')+'</p><p class="'+(ok?'success':'error')+'">'+(ok?'ACCEPTED':'REJECTED')+'</p>';
+}
+function loadSample(){
+ document.getElementById('aStates').value='A0,A1';document.getElementById('aAlpha').value='0,1';document.getElementById('aStart').value='A0';document.getElementById('aFinal').value='A1';document.getElementById('aTrans').value='A0,0,A0\nA0,1,A1\nA1,0,A0\nA1,1,A1';
+ document.getElementById('bStates').value='B0,B1';document.getElementById('bAlpha').value='0,1';document.getElementById('bStart').value='B0';document.getElementById('bFinal').value='B0';document.getElementById('bTrans').value='B0,0,B0\nB0,1,B1\nB1,0,B1\nB1,1,B0';
+ document.getElementById('op').value='union';construct();
+}
+loadSample();
+</script></body></html>
